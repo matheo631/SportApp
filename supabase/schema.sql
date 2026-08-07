@@ -1,0 +1,211 @@
+-- SportApp — schéma initial (V1)
+-- À exécuter dans le SQL Editor du projet Supabase (une seule fois).
+-- auth.users est géré par Supabase Auth, pas besoin de table "users" séparée.
+
+-- ============================================================
+-- 1. sports — catalogue d'activités (seedées + perso par utilisateur)
+-- ============================================================
+create table if not exists sports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete cascade, -- null = sport globale, visible par tous
+  name text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table sports enable row level security;
+
+create policy "select sports" on sports
+  for select using (user_id is null or user_id = auth.uid());
+
+create policy "insert own sports" on sports
+  for insert with check (user_id = auth.uid());
+
+create policy "update own sports" on sports
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create policy "delete own sports" on sports
+  for delete using (user_id = auth.uid());
+
+-- ============================================================
+-- 2. workout_templates — une séance configurée par l'utilisateur
+-- ============================================================
+create table if not exists workout_templates (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  sport_id uuid references sports(id) on delete set null,
+  name text not null,
+  description text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table workout_templates enable row level security;
+
+create policy "select own templates" on workout_templates
+  for select using (user_id = auth.uid());
+create policy "insert own templates" on workout_templates
+  for insert with check (user_id = auth.uid());
+create policy "update own templates" on workout_templates
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "delete own templates" on workout_templates
+  for delete using (user_id = auth.uid());
+
+create or replace function set_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger workout_templates_set_updated_at
+  before update on workout_templates
+  for each row execute function set_updated_at();
+
+-- ============================================================
+-- 3. template_blocks — blocs ordonnés d'un template
+-- ============================================================
+create table if not exists template_blocks (
+  id uuid primary key default gen_random_uuid(),
+  template_id uuid not null references workout_templates(id) on delete cascade,
+  position integer not null,
+  exercise_name text not null,
+  rounds integer not null check (rounds > 0),
+  work_seconds integer not null check (work_seconds > 0),
+  rest_between_rounds_seconds integer not null check (rest_between_rounds_seconds >= 0),
+  rest_after_block_seconds integer not null check (rest_after_block_seconds >= 0),
+  created_at timestamptz not null default now(),
+  unique (template_id, position)
+);
+
+alter table template_blocks enable row level security;
+
+create policy "select own blocks" on template_blocks
+  for select using (
+    exists (select 1 from workout_templates t
+            where t.id = template_blocks.template_id and t.user_id = auth.uid())
+  );
+create policy "insert own blocks" on template_blocks
+  for insert with check (
+    exists (select 1 from workout_templates t
+            where t.id = template_blocks.template_id and t.user_id = auth.uid())
+  );
+create policy "update own blocks" on template_blocks
+  for update using (
+    exists (select 1 from workout_templates t
+            where t.id = template_blocks.template_id and t.user_id = auth.uid())
+  ) with check (
+    exists (select 1 from workout_templates t
+            where t.id = template_blocks.template_id and t.user_id = auth.uid())
+  );
+create policy "delete own blocks" on template_blocks
+  for delete using (
+    exists (select 1 from workout_templates t
+            where t.id = template_blocks.template_id and t.user_id = auth.uid())
+  );
+
+create index if not exists template_blocks_template_id_position_idx
+  on template_blocks (template_id, position);
+
+-- ============================================================
+-- 4. workout_sessions — historique, une ligne par exécution
+-- ============================================================
+create table if not exists workout_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  template_id uuid references workout_templates(id) on delete set null,
+  template_name_snapshot text not null,
+  sport_id uuid references sports(id) on delete set null,
+  started_at timestamptz not null,
+  ended_at timestamptz,
+  status text not null check (status in ('in_progress', 'completed', 'abandoned')),
+  planned_duration_seconds integer,
+  total_duration_seconds integer,
+  created_at timestamptz not null default now()
+);
+
+alter table workout_sessions enable row level security;
+
+create policy "select own sessions" on workout_sessions
+  for select using (user_id = auth.uid());
+create policy "insert own sessions" on workout_sessions
+  for insert with check (user_id = auth.uid());
+create policy "update own sessions" on workout_sessions
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "delete own sessions" on workout_sessions
+  for delete using (user_id = auth.uid());
+
+create index if not exists workout_sessions_user_started_idx
+  on workout_sessions (user_id, started_at desc);
+
+-- ============================================================
+-- 5. session_block_results — détail par bloc pour une session (snapshot)
+-- ============================================================
+create table if not exists session_block_results (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references workout_sessions(id) on delete cascade,
+  position integer not null,
+  exercise_name text not null,
+  rounds_planned integer not null,
+  rounds_completed integer not null default 0,
+  work_seconds integer not null,
+  rest_between_rounds_seconds integer not null,
+  rest_after_block_seconds integer not null,
+  completed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table session_block_results enable row level security;
+
+create policy "select own session blocks" on session_block_results
+  for select using (
+    exists (select 1 from workout_sessions s
+            where s.id = session_block_results.session_id and s.user_id = auth.uid())
+  );
+create policy "insert own session blocks" on session_block_results
+  for insert with check (
+    exists (select 1 from workout_sessions s
+            where s.id = session_block_results.session_id and s.user_id = auth.uid())
+  );
+create policy "update own session blocks" on session_block_results
+  for update using (
+    exists (select 1 from workout_sessions s
+            where s.id = session_block_results.session_id and s.user_id = auth.uid())
+  ) with check (
+    exists (select 1 from workout_sessions s
+            where s.id = session_block_results.session_id and s.user_id = auth.uid())
+  );
+create policy "delete own session blocks" on session_block_results
+  for delete using (
+    exists (select 1 from workout_sessions s
+            where s.id = session_block_results.session_id and s.user_id = auth.uid())
+  );
+
+create index if not exists session_block_results_session_id_position_idx
+  on session_block_results (session_id, position);
+
+-- ============================================================
+-- 6. Seed des sports globaux
+-- ============================================================
+insert into sports (user_id, name)
+select null, name from (values
+  ('Corde à sauter'),
+  ('Course à pied'),
+  ('Boxe'),
+  ('HIIT'),
+  ('Vélo'),
+  ('Renforcement musculaire'),
+  ('Callisthénie'),
+  ('Autre')
+) as seed(name)
+where not exists (
+  select 1 from sports s where s.user_id is null and s.name = seed.name
+);
+
+-- ============================================================
+-- 7. Migration 2026-08-07 — bibliothèque d'exercices Callisthénie
+-- ============================================================
+-- Référence optionnelle vers un mouvement de src/lib/exercises/calisthenicsLibrary.ts
+-- (gif de démonstration affiché pendant l'édition et l'exécution). Null pour
+-- tout bloc en exercice libre (comportement inchangé).
+alter table template_blocks add column if not exists exercise_slug text;

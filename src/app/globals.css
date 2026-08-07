@@ -1,26 +1,88 @@
 @import "tailwindcss";
 
+/*
+ * SportApp est volontairement toujours en thème sombre "sport-tech"
+ * (pas de bascule clair/sombre) — c'est un choix d'identité visuelle,
+ * pas juste une préférence système. Voir README.md §2.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #0a0a0d;
+  --surface: #15151b;
+  --surface-hover: #1d1d25;
+  --border: #2a2a33;
+  --foreground: #f5f5f7;
+  --muted: #8b8b96;
+  --accent-green: #39ff8f;
+  --accent-green-dim: #1f8f52;
+  --accent-orange: #ff7a3d;
+  --accent-orange-dim: #b3532a;
+  --danger: #ff5262;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent-green: var(--accent-green);
+  --color-accent-green-dim: var(--accent-green-dim);
+  --color-accent-orange: var(--accent-orange);
+  --color-accent-orange-dim: var(--accent-orange-dim);
+  --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: var(--accent-green);
+  color: #04140a;
+}
+
+/* Page transitions — see src/components/nav/PageTransition.tsx */
+@keyframes page-slide-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes page-slide-in-left {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.page-slide-in-right {
+  animation: page-slide-in-right 220ms ease-out;
+}
+
+.page-slide-in-left {
+  animation: page-slide-in-left 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-slide-in-right,
+  .page-slide-in-left {
+    animation: none;
+  }
 }
