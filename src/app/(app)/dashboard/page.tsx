@@ -9,6 +9,7 @@ import {
 } from "@/components/history/SessionFeedCard";
 import { buildTimeline, totalPlannedSeconds } from "@/lib/timer/buildTimeline";
 import { formatDurationLong } from "@/lib/utils/formatTime";
+import { seedDefaultTemplates } from "@/lib/templates/seedDefaultTemplates";
 import type { WorkoutTemplateWithBlocks } from "@/lib/types/domain";
 
 export default async function DashboardPage() {
@@ -32,8 +33,20 @@ export default async function DashboardPage() {
     templatesQuery,
     sessionsQuery,
   ]);
-  const templates = templatesResult.data as WorkoutTemplateWithBlocks[] | null;
+  let templates = templatesResult.data as WorkoutTemplateWithBlocks[] | null;
   const recentSessions = sessionsResult.data as RawSessionRow[] | null;
+
+  // Un compte tout neuf n'a aucune séance : on lui donne des exemples prêts à
+  // lancer plutôt qu'un écran vide au tout premier chargement.
+  if (user && (!templates || templates.length === 0)) {
+    await seedDefaultTemplates(supabase, user.id);
+    const reseeded = await supabase
+      .from("workout_templates")
+      .select("*, template_blocks(*)")
+      .order("created_at", { ascending: false })
+      .limit(5);
+    templates = reseeded.data as WorkoutTemplateWithBlocks[] | null;
+  }
 
   return (
     <div className="flex flex-col gap-8">
