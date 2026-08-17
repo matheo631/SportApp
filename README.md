@@ -98,9 +98,9 @@ Ces valeurs viennent du dashboard Supabase du projet créé pour cette app (Proj
 - [x] Course à pied géolocalisée (`/run-gps`) : suivi live avec carte Leaflet, distance/allure/durée en direct, page détail avec carte + splits par km + profil de dénivelé
 - [x] Sélectionner "Course à pied" dans `/templates/new` redirige vers `/run-gps/new`
 - [x] Changer le mot de passe depuis `/settings`
-- [ ] Test de bout en bout sur un vrai compte (inscription → création séance → exécution → historique) — à faire par l'utilisateur
+- [x] Test de bout en bout sur un vrai compte (inscription → création séance → exécution → historique) — confirmé par l'utilisateur
+- [x] Plein écran iOS ("Ajouter à l'écran d'accueil") — testé et validé par l'utilisateur
 - [ ] **Course GPS non testée sur un vrai téléphone en extérieur** — à faire par l'utilisateur (le GPS d'un simulateur/desktop n'est pas représentatif)
-- [ ] **Plein écran iOS non confirmé fonctionnel par l'utilisateur** — à vérifier qu'il utilise bien "Ajouter à l'écran d'accueil" et relance depuis cette icône, pas le lien direct dans Safari
 
 ## 7. Changelog
 
@@ -238,7 +238,8 @@ Ces valeurs viennent du dashboard Supabase du projet créé pour cette app (Proj
 
 ### 2026-08-17 (suite 5)
 - **Code poussé sur GitHub** : tout le travail de la session (mode Temps/Répétitions, stats enrichies, course GPS, changement de mot de passe, icône Paramètres…) n'existait jusque-là que déployé via la CLI, jamais commité — rattrapé en un commit unique poussé sur `matheo631/SportApp` (branche `main`).
-- **Connexion Git ↔ Vercel faite** : `npx vercel git connect` (CLI) a relié le projet Vercel `sportapp` au repo GitHub `matheo631/SportApp` — point resté ouvert depuis le tout début du projet (voir §7 2026-08-03 suite 3 et 2026-08-16). Conséquence : chaque `git push` sur `main` déclenche désormais un déploiement de production automatique côté Vercel (plus besoin de relancer `vercel deploy --prod --yes` à la main), et chaque PR obtient un déploiement de preview. Les variables d'environnement nécessaires (`NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`) étaient déjà déclarées comme vraies variables Vercel depuis le 2026-08-16, donc rien à refaire de ce côté.
+- **Connexion Git ↔ Vercel faite** : `npx vercel git connect` (CLI) a relié le projet Vercel `sportapp` au repo GitHub `matheo631/SportApp` — point resté ouvert depuis le tout début du projet (voir §7 2026-08-03 suite 3 et 2026-08-16). Conséquence : chaque `git push` sur `main` déclenche désormais un déploiement de production automatique côté Vercel (plus besoin de relancer `vercel deploy --prod --yes` à la main), et chaque PR obtient un déploiement de preview. Les variables d'environnement nécessaires (`NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`) étaient déjà déclarées comme vraies variables Vercel depuis le 2026-08-16, donc rien à refaire de ce côté. Testé en vrai : un push a bien déclenché un déploiement de prod automatique, aliasé sur `sportapp-seven.vercel.app` sans intervention manuelle.
+- **Retours utilisateur sur la checklist** : parcours complet (inscription → séance → historique) confirmé OK ; plein écran iOS testé et validé. Reste seulement la course GPS à tester en extérieur (§6).
 
 ## 8. Idées reportées / V2+
 
