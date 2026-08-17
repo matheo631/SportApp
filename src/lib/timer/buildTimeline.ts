@@ -6,6 +6,18 @@ interface BuildTimelineOptions {
   prepareSeconds?: number;
 }
 
+// Reps-mode blocks have no real duration (it depends on the user) — this is
+// only used to keep totalPlannedSeconds/the progress bar meaningful, never
+// shown as a countdown (see TimerEngine.tick()'s "reps" early-break).
+const ASSUMED_SECONDS_PER_REP = 3;
+
+function workPhaseDurationSec(block: TemplateBlock): number {
+  if (block.work_mode === "reps") {
+    return (block.work_reps ?? 0) * ASSUMED_SECONDS_PER_REP;
+  }
+  return block.work_seconds;
+}
+
 /**
  * Expands a template's blocks into a flat, ordered list of phases the timer
  * engine steps through. Zero-duration rests are dropped, and the rest after
@@ -40,7 +52,9 @@ export function buildTimeline(
         exerciseName: block.exercise_name,
         round,
         totalRounds: block.rounds,
-        durationSec: block.work_seconds,
+        durationSec: workPhaseDurationSec(block),
+        mode: block.work_mode,
+        reps: block.work_mode === "reps" ? (block.work_reps ?? 0) : undefined,
       });
 
       const isLastRoundOfBlock = round === block.rounds;

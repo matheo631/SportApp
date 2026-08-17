@@ -13,13 +13,15 @@ export function WeekBarChart({ days }: { days: DayMinutes[] }) {
         return (
           <div
             key={day.date}
-            className="flex flex-1 flex-col items-center gap-2"
+            className="flex flex-1 flex-col items-center gap-1"
           >
-            <div className="flex h-24 w-full items-end justify-center">
+            <span className="text-[10px] font-medium text-muted">
+              {day.minutes}
+            </span>
+            <div className="flex h-20 w-full items-end justify-center">
               <div
                 className="w-full max-w-6 rounded-t-md bg-accent-green transition-[height] duration-300"
                 style={{ height: `${heightPct}%` }}
-                title={`${day.minutes} min`}
               />
             </div>
             <span className="text-xs text-muted">{day.label}</span>

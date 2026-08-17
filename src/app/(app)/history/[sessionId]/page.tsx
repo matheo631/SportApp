@@ -90,8 +90,10 @@ export default async function SessionDetailPage({
             </div>
             <p className="mt-2 text-sm font-medium">{block.exercise_name}</p>
             <p className="mt-1 text-xs text-muted">
-              {block.work_seconds}s travail / {block.rest_between_rounds_seconds}
-              s repos
+              {block.work_mode === "reps"
+                ? `${block.work_reps} répétitions`
+                : `${block.work_seconds}s travail`}{" "}
+              / {block.rest_between_rounds_seconds}s repos
             </p>
           </Card>
         ))}

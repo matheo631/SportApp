@@ -33,9 +33,10 @@ Voir `supabase/schema.sql` pour le détail complet (colonnes, contraintes, RLS).
 
 - `sports` — catalogue d'activités (seedées + perso).
 - `workout_templates` — une séance configurée par l'utilisateur.
-- `template_blocks` — les blocs ordonnés d'un template (exercice, rounds, travail, repos entre rounds, repos après le bloc). Table relationnelle avec `position`, pas de JSONB, pour permettre des contraintes et des agrégations SQL futures. Colonne `exercise_slug` (nullable, depuis le 2026-08-07) : référence optionnelle vers `src/lib/exercises/calisthenicsLibrary.ts` pour afficher un GIF de démonstration.
+- `template_blocks` — les blocs ordonnés d'un template (exercice, rounds, travail, repos entre rounds, repos après le bloc). Table relationnelle avec `position`, pas de JSONB, pour permettre des contraintes et des agrégations SQL futures. Colonne `exercise_slug` (nullable, depuis le 2026-08-07) : référence optionnelle vers `src/lib/exercises/calisthenicsLibrary.ts` pour afficher un GIF de démonstration. Colonnes `work_mode` (`'duration' | 'reps'`, depuis le 2026-08-16) + `work_reps` : un bloc peut être chronométré (`work_seconds`) ou basé sur un nombre de répétitions.
 - `workout_sessions` — historique, une ligne par exécution d'un template (statut, durées).
 - `session_block_results` — détail par bloc pour une session donnée, en copie figée (snapshot) des valeurs du bloc au moment de l'exécution, indépendant du template (qui peut être modifié/supprimé après coup). C'est cette table qui alimentera la V2.
+- `run_sessions` (depuis le 2026-08-17) — sorties de course à pied géolocalisées, indépendantes du système blocs/rounds/timer (une course se suit en continu, pas par intervalles). Colonnes : `distance_meters`, `duration_seconds`, `elevation_gain_meters` (nullable — voir §4), et `route` en JSONB (`[{lat, lng, alt, t}]`, tracé complet, pas de table de points séparée vu le volume trivial pour un usage perso).
 
 Toutes les tables ont une Row Level Security activée : chaque utilisateur ne voit/modifie que ses propres données.
 
@@ -47,6 +48,9 @@ Toutes les tables ont une Row Level Security activée : chaque utilisateur ne vo
 - Auth via `@supabase/ssr` : `src/lib/supabase/client.ts` (navigateur), `src/lib/supabase/server.ts` (Server Components, `cookies()` async), `src/lib/supabase/proxy.ts` + `src/proxy.ts` (rafraîchissement de session + redirections à chaque requête). Garde-fou supplémentaire dans `src/app/(app)/layout.tsx`.
 - CRUD Templates : `src/components/templates/TemplateForm.tsx` — à l'enregistrement, les blocs existants sont supprimés puis réinsérés avec leur `position` (pas de diff, plus simple et suffisant à cette échelle).
 - Persistance de séance : `src/lib/sessions/persistSession.ts`, appelé depuis `RunScreen` à la complétion ou à l'abandon ; calcule `rounds_completed` par bloc à partir de l'index de phase atteint dans la timeline.
+- **Course à pied GPS** (`src/lib/running/`, `src/components/running/`, routes `/run-gps*`) : `geo.ts` (distance haversine) + `computeRunStats.ts` (distance/allure/splits par km/dénivelé, fonctions pures sans React) alimentent à la fois le suivi live et la page de détail (recalculés à l'affichage à partir du `route` stocké, pas mis en cache). Carte via `leaflet` + `react-leaflet` (première dépendance UI externe du projet), tuiles sombres CartoDB `dark_all` (gratuites, sans clé) pour rester cohérent avec le thème. `RunMap.tsx` doit être chargé en client-only (`next/dynamic({ ssr: false })`, Leaflet a besoin de `window`) — comme ce `ssr: false` n'est permis que depuis un Client Component (pas un Server Component), `RunDetailMap.tsx` sert de petit wrapper client pour la page détail (Server Component), pendant que `RunTracker.tsx` (déjà client) fait son propre import dynamique pour l'écran d'enregistrement.
+  - **Limites assumées** : l'altitude GPS d'un téléphone est souvent absente/peu fiable (surtout iOS Safari) — `elevation_gain_meters` est `null` (affiché "—") si moins de 50% des points ont une altitude exploitable, plutôt que d'inventer un chiffre. Les sorties GPS ne sont **pas encore** intégrées aux agrégats de `/stats` (grille d'activité, courbe par sport, records) qui ne lisent que `workout_sessions` — portée volontairement limitée pour ce lot, voir §8.
+  - **Écran éteint pendant une course = pas possible** (question posée par l'utilisateur le 2026-08-17, pas un bug) : le Wake Lock déjà utilisé (`RunTracker.tsx`, même mécanisme que le timer) empêche l'écran de s'éteindre **automatiquement** par inactivité — mais si l'utilisateur éteint l'écran manuellement (bouton power) ou que le tél. verrouille, iOS Safari **suspend l'exécution JS** de l'onglet/PWA en quelques secondes : `watchPosition` cesse de livrer des positions tant que l'écran n'est pas rallumé. C'est une restriction du moteur WebKit sur iOS (pas de "background location" pour les apps web), qui s'applique à toute PWA, pas seulement celle-ci — Android est un peu plus tolérant mais pas fiable non plus au-delà de quelques minutes. La seule vraie solution serait une app native (Swift + `CLLocationManager` en mode background), hors de portée d'une web app Next.js. Recommandation donnée à l'utilisateur : garder l'écran allumé mais baisser la luminosité au minimum pour économiser la batterie pendant la course.
 
 ## 5. Variables d'environnement
 
@@ -83,8 +87,19 @@ Ces valeurs viennent du dashboard Supabase du projet créé pour cette app (Proj
 - [x] Écran de démarrage (splash) avec logo pendant le chargement initial
 - [x] Suggestions de progression personnalisées (+5% / +10% / personnalisé sur le temps de travail)
 - [x] Sport Callisthénie + bibliothèque de ~67 mouvements avec GIFs de démonstration
-- [ ] Connexion à un repo GitHub pour déploiements automatiques — l'utilisateur a créé `matheo631/SportApp` (vide), reste à pousser le code et connecter au projet Vercel
+- [x] Code poussé sur GitHub (`matheo631/SportApp`, branche `main`) — reste à connecter le repo au projet Vercel (Settings → Git) pour des déploiements auto ; les variables d'env sont maintenant prêtes côté Vercel pour ce jour-là
+- [x] Déploiement via CLI Vercel locale (`vercel deploy --prod --yes`) — remplace l'upload de fichiers via outil MCP, plus fiable pour un projet de cette taille
+- [x] Bouton bibliothèque Callisthénie conditionné au sport sélectionné + GIFs agrandis dans le picker
+- [x] Mode "Temps" vs "Répétitions" par bloc (exercices de musculation sans minuteur)
+- [x] Page Paramètres (`/settings`) avec guide d'installation à l'écran d'accueil (détection iOS / Android / déjà installé)
+- [x] Courbe de stats par sport (`/stats`, sélecteur 7/30/90j) avec palette validée via la skill dataviz
+- [x] Grille d'activité + panneau "Mes statistiques" (totaux, moyennes, records, séries de jours consécutifs) + flux d'activités enrichi (sport + rounds visibles sans cliquer) — inspiré de Strava
+- [x] Minutes toujours visibles (label permanent) sur le graphe en barres `/stats` (avant : uniquement au survol via `title`, invisible sur téléphone)
+- [x] Course à pied géolocalisée (`/run-gps`) : suivi live avec carte Leaflet, distance/allure/durée en direct, page détail avec carte + splits par km + profil de dénivelé
+- [x] Sélectionner "Course à pied" dans `/templates/new` redirige vers `/run-gps/new`
+- [x] Changer le mot de passe depuis `/settings`
 - [ ] Test de bout en bout sur un vrai compte (inscription → création séance → exécution → historique) — à faire par l'utilisateur
+- [ ] **Course GPS non testée sur un vrai téléphone en extérieur** — à faire par l'utilisateur (le GPS d'un simulateur/desktop n'est pas représentatif)
 - [ ] **Plein écran iOS non confirmé fonctionnel par l'utilisateur** — à vérifier qu'il utilise bien "Ajouter à l'écran d'accueil" et relance depuis cette icône, pas le lien direct dans Safari
 
 ## 7. Changelog
@@ -155,15 +170,82 @@ Ces valeurs viennent du dashboard Supabase du projet créé pour cette app (Proj
 - Redéployé en production, smoke-testé.
 - L'utilisateur a créé un repo GitHub privé `matheo631/SportApp` (vide pour l'instant) — connexion Git/Vercel toujours pas faite, reste un point ouvert (voir §10).
 
+### 2026-08-16
+- **Panne temporaire de l'intégration Vercel** : `deploy_to_vercel` a échoué avec une erreur 403 et `list_projects` ne voyait plus `sportapp` du tout, alors que le site en prod répondait toujours normalement (rien n'avait été supprimé). Cause : l'autorisation de l'intégration Claude↔Vercel côté claude.ai avait besoin d'être reconnectée (Settings → Connectors) — une fois fait, l'accès et le déploiement sont repassés au vert.
+- **Code poussé sur GitHub** : commit unique avec tout le code (y compris `AGENTS.md`/`CLAUDE.md`/`supabase/schema.sql`, les `.env*` restant volontairement ignorés) poussé sur `matheo631/SportApp` (branche `main`, remote `origin` ajouté en HTTPS). La connexion Git↔Vercel elle-même (Project Settings → Git → Connect) reste à faire par l'utilisateur — aucun outil MCP ne permet de le faire à la place de l'utilisateur pour l'instant, ni de poser les variables d'environnement Vercel nécessaires en mode build Git (`NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`, jusque-là embarquées via l'upload direct de `.env.production`).
+- **Bouton bibliothèque conditionné au sport** : `TemplateForm.tsx` dérive `isCalisthenics` à partir du sport sélectionné et le passe à `BlockEditor` (prop `showLibraryPicker`) — le bouton "Choisir un mouvement (Callisthénie)" ne s'affiche plus que si le sport de la séance est "Callisthénie". Un bloc déjà associé à un mouvement (sport changé après coup) garde sa donnée et sa vignette, seul le bouton pour en choisir un nouveau se cache.
+- **GIFs agrandis** : vignettes du picker (`ExercisePickerModal.tsx`) passées de 56px à 96px, vignette de confirmation dans `BlockEditor.tsx` de 44px à 64px.
+- **Mode "Temps" vs "Répétitions"** : nouvelle colonne `work_mode` (`'duration' | 'reps'`) + `work_reps` sur `template_blocks` **et** `session_block_results` (pour un historique correct). Dans `BlockEditor.tsx`, un petit toggle bascule le champ "Travail" entre secondes et répétitions. Côté exécution, plutôt que d'ajouter une machine à états au `TimerEngine`, on réutilise le mécanisme `skip()` existant : `buildTimeline.ts` marque les phases `work` d'un bloc reps avec `mode: "reps"` (durée estimée à 3s/répétition, uniquement pour les totaux/barre de progression) et `TimerEngine.tick()` sort de la boucle sans jamais évaluer l'expiration pour ces phases — elles n'avancent donc que via le bouton "Passer", relabellisé "Terminé ✓" dans `RunScreen.tsx` pour ces phases. `PhaseDisplay.tsx` affiche "X RÉPÉTITIONS" à la place du décompte MM:SS (le GIF reste affiché). `computeProgression.ts`/`ProgressionSuggestion.tsx` augmentent désormais le bon champ (reps ou secondes) selon le mode du bloc. Pages détail template et historique adaptées pour afficher "X répétitions" plutôt que "Xs travail" le cas échéant.
+- **Page Paramètres** (`/settings`, bouton depuis le dashboard, pas un 5ᵉ onglet — même choix que `/stats`) : composant `InstallPwaCard.tsx` qui détecte si l'app tourne déjà en standalone, sinon affiche soit les étapes iOS ("Partager → Sur l'écran d'accueil"), soit un vrai bouton "Installer" si `beforeinstallprompt` est disponible (Android/Chrome), soit un message générique. Détection faite en lazy initializer de `useState` (pas dans un `useEffect`) pour éviter un nouveau piège de lint déjà rencontré (`react-hooks/set-state-in-effect`, même famille que `react-hooks/refs`) — seul l'abonnement à `beforeinstallprompt` reste dans un effet.
+- Migration DB (`work_mode`, `work_reps` sur les deux tables) exécutée via script Node ponctuel, script supprimé après coup. `npm run build` et `eslint` passent sans erreur (warnings `no-img-element` inchangés, attendus).
+- Redéployé en production, smoke-testé.
+
+### 2026-08-16 (suite)
+- **Bug corrigé — la fenêtre "Choisir un mouvement" n'apparaissait pas** : la vraie cause n'était pas un souci de CSS `fixed` classique, mais `SwipeNavigation.tsx` qui applique un `style={{ transform: ... }}` en permanence sur son wrapper (même à `translateX(0px)` au repos). Par spec CSS, tout ancêtre avec un `transform` devient le "containing block" de ses descendants en `position: fixed` — donc `ExercisePickerModal` (qui utilise `fixed inset-0` pour se plaquer à l'écran) se positionnait relativement à cette boîte transformée (haute comme le contenu de la page) au lieu du vrai viewport, et se retrouvait hors champ, obligeant à scroller pour la voir. Fix : le modal est maintenant rendu via `createPortal(..., document.body)`, ce qui l'échappe complètement de l'arbre DOM transformé — solution robuste qui protégera aussi toute future modale du même piège.
+- **Débordements responsive corrigés** : le texte "X RÉPÉTITIONS" sur `PhaseDisplay.tsx` (nouveau avec le mode reps) débordait horizontalement sur petit écran en restant sur une seule ligne — passé sur deux lignes (chiffre géant + "RÉPÉTITIONS" en dessous, plus petit). Le toggle Temps/Reps de `BlockEditor.tsx` était sur la même ligne que son label en `justify-between`, ce qui ne rentrait pas dans une cellule de grille à 2 colonnes sur téléphone étroit — passé en pleine largeur sous le label.
+- **Explications de mouvement (howTo)** : vérification faite sur le vrai champ `instructions` du dataset ExerciseGymGifsDB — c'est un texte générique quasi identique sur tous les exercices ("Adopt the starting position...", en anglais), inutilisable tel quel pour répondre à "comment je me mets pour faire une planche penchée ?". Écrit à la main un champ `howTo` (une explication concrète de la position de départ + l'exécution, en français) pour chaque entrée de `calisthenicsLibrary.ts` (~69 mouvements). Affiché à trois endroits : sous l'exercice choisi dans `BlockEditor.tsx` (au moment de configurer la séance), dans la liste du picker `ExercisePickerModal.tsx` (pour choisir en connaissance de cause), et dans `PhaseDisplay.tsx` pendant l'exécution (uniquement à la préparation et au 1er round de chaque bloc, pas répété à chaque round pour ne pas encombrer l'écran).
+- `npm run build` et `eslint` passent sans erreur (mêmes warnings `no-img-element` attendus).
+- **Changement de méthode de déploiement** : l'outil MCP `deploy_to_vercel` demande de coller le contenu de chaque fichier dans l'appel — au-delà d'une certaine taille de projet (~40 fichiers), les appels se sont mis à sortir tronqués (fichiers manquants) sans message d'erreur, provoquant plusieurs déploiements ratés d'affilée (tous inoffensifs : ils échouaient à la compilation *avant* de toucher l'alias de prod, donc le site n'a jamais été impacté). Remplacé par la vraie CLI Vercel (`npx vercel`), qui lit les fichiers directement sur le disque : connexion via `vercel whoami` (device flow, déjà autorisé sur ce compte), projet relié manuellement en écrivant `.vercel/project.json` (`projectId`/`orgId` déjà connus), puis `vercel deploy --prod --yes` à chaque changement. Beaucoup plus fiable pour un projet de cette taille, et incidemment plus proche d'un vrai flux Git.
+  - Piège rencontré au passage : la CLI respecte `.gitignore` pour décider quoi uploader — comme `.env*` y est exclu (volontairement, voir §5), les variables `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY` n'étaient plus embarquées au build (contrairement à l'ancienne méthode qui les envoyait explicitement), causant des 500 sur toutes les pages. Corrigé en les déclarant comme vraies variables d'environnement Vercel (`vercel env add ... production`) — ce qui a aussi de facto réglé le point resté ouvert sur les variables nécessaires pour une future connexion Git↔Vercel (voir §10).
+- Redéployé en production (nouvelle méthode CLI), smoke-testé (`/` → 307, `/login` → 200, `/settings` → 307).
+
+### 2026-08-16 (suite 2)
+- Retour utilisateur : le texte des explications de mouvement était tronqué sur 2 lignes dans le picker (`line-clamp-2`) — supprimé, le texte s'affiche maintenant en entier (la carte s'agrandit simplement).
+- **Courbe de stats par sport** (`/stats`) : nouveau graphe en courbes, une ligne par sport, minutes/jour, sous le graphe en barres existant (qui reste inchangé). Sélecteur de période (7 / 30 / 90 jours, défaut 7) en liens `?range=` — page reste un Server Component, pas de fetch client. Fait avec la skill `dataviz` :
+  - Palette catégorielle validée avec `scripts/validate_palette.js` contre la vraie couleur de fond des `Card` de l'app (`#15151b`, pas le défaut de la skill) — 7 couleurs fixes (bleu/orange/aqua/jaune/magenta/vert/violet), toutes les vérifications passent (contraste, séparation CVD, plancher vision normale).
+  - Couleur assignée par sport de façon **stable** (tri alphabétique, jamais par activité) pour qu'un sport garde toujours la même couleur quel que soit le filtre de période choisi — voir `assignSportColors()` dans `src/lib/stats/computeSportSeries.ts`. Au-delà de 7 sports actifs sur la période (ou séance sans sport assigné), tout est regroupé dans "Autres sports" (gris neutre, pas une vraie couleur d'identité).
+  - `src/components/stats/SportLineChart.tsx` : SVG fait main (cohérent avec `WeekBarChart.tsx`, pas de librairie de graphes), lignes 2px, points de fin avec anneau de séparation (cercle surface + cercle couleur), crosshair + tooltip au survol (une ligne par sport), légende toujours affichée (≥2 séries), bouton "Voir en tableau" qui révèle la même donnée en `<table>` pour l'accessibilité.
+- `npm run build` et `eslint` passent sans erreur.
+- Redéployé en production (CLI), smoke-testé.
+
+### 2026-08-16 (suite 3)
+- L'utilisateur a envoyé sa page profil Strava en inspiration pour `/stats`. Beaucoup d'éléments Strava ne s'appliquent pas ici (GPS, cartes, clubs, kudos, KOM) — après question de clarification, trois éléments retenus, **sans changement de design général** (même thème sport-tech, mêmes composants `Card`/label/valeur déjà en place) :
+  - **Grille d'activité** (`src/components/stats/ActivityGrid.tsx` + `computeActivityGrid.ts`) : mini grille façon "contribution graph", 12 semaines × 7 jours (Lundi→Dimanche), une case par jour. Couleur = rampe séquentielle à une seule teinte (vert de l'app) par paliers d'opacité selon les minutes du jour (0 / 30% / 60% / 100%) — pas une palette à valider, juste une rampe monotone. `title` natif par case pour la date + minutes au survol (pas de tooltip custom ici, contrairement au graphe par sport).
+  - **Panneau "Mes statistiques"** (`computeAllTimeStats.ts`) : totaux et moyennes sur les 8 dernières semaines, "meilleurs efforts" adaptés à l'app (séance la plus longue, le plus de rounds enchaînés sur une séance, sport le plus pratiqué), et **séries de jours consécutifs** (actuelle + record) — ferme le point "streaks" qui était en idée reportée depuis le début du projet. Basé sur une requête "quasi all-time" (bornée à 3 ans en arrière, sessions + `session_block_results` imbriqués, même pattern `select("*, session_block_results(*)")` déjà utilisé ailleurs) — calcul fait côté TS, pas de SQL d'agrégation.
+  - **Flux enrichi** : nouveau composant partagé `src/components/history/SessionFeedCard.tsx` (+ `toSessionFeedItem()` pour normaliser la requête Supabase imbriquée `sports(name)` + `session_block_results(...)`), qui remplace le rendu de carte dupliqué dans `dashboard/page.tsx` (3 dernières séances) et `history/page.tsx` (liste complète) — affiche maintenant le sport et un résumé "X/Y rounds" directement dans la carte, sans avoir à cliquer.
+- `npm run build` et `eslint` passent sans erreur.
+- Redéployé en production (CLI), smoke-testé.
+
+### 2026-08-17
+- Retour utilisateur : sur le graphe en barres des minutes/jour (`/stats`), l'échelle des minutes n'était pas visible (seulement un `title` natif, sans effet au toucher sur téléphone) — corrigé en affichant la valeur en minutes en permanence au-dessus de chaque barre (`WeekBarChart.tsx`).
+- **Course à pied géolocalisée** (`/run-gps`), après trois questions de clarification avec l'utilisateur (type de séance séparé plutôt qu'intégré au système blocs/rounds ; niveau de détail complet avec splits + dénivelé ; OpenStreetMap + Leaflet plutôt que Mapbox/Google) :
+  - Nouvelle table `run_sessions` (RLS + index identiques au pattern de `workout_sessions`), migrée sur la vraie base via script Node ponctuel (mot de passe redonné par l'utilisateur, script supprimé après coup), tracée dans `supabase/schema.sql` (§9 du schéma).
+  - Première dépendance UI externe du projet : `leaflet` + `react-leaflet` (+ `@types/leaflet` en dev). Détail technique et limites assumées (altitude GPS peu fiable, pas de tracking en tâche de fond iOS, pas encore intégré à `/stats`) documentés en §4.
+  - Écran d'enregistrement (`/run-gps/new`, `RunTracker.tsx`) : `navigator.geolocation.watchPosition` avec filtrage des points à moins de 3m (bruit GPS), distance/allure/durée calculées en direct, carte qui se recentre automatiquement sur la position, Wake Lock pendant l'enregistrement (même pattern que le timer), messages d'erreur clairs si la permission de géolocalisation est refusée ou indisponible.
+  - Page détail (`/run-gps/[runId]`) : carte statique du tracé complet (marqueurs départ/arrivée), tuiles stats, tableau des splits par km, profil de dénivelé en SVG fait main (`ElevationChart.tsx`, même style que les graphes existants — mais un seul chiffre par point donc pas de palette catégorielle à valider ; message explicite si le dénivelé n'est pas exploitable plutôt qu'un graphe vide).
+  - Page liste (`/run-gps`) avec `RunFeedCard.tsx` (même pattern visuel que `SessionFeedCard.tsx`), et bouton d'entrée "Course à pied (GPS)" sur le dashboard (pas un 5ᵉ onglet du bottom nav, même choix que `/stats`/`/settings`).
+- `npm run build` et `eslint` passent sans erreur (mêmes warnings `no-img-element` préexistants, sans rapport).
+- Redéployé en production (CLI), smoke-testé.
+
+### 2026-08-17 (suite)
+- Retour utilisateur : le sport "Course à pied" existait déjà dans le sélecteur de `/templates/new` mais menait au flux normal (blocs/rounds), qui ne s'applique pas à une course. **Redirection automatique** : dans `TemplateForm.tsx`, sélectionner "Course à pied" dans le champ Sport (uniquement en création, pas en édition d'une séance existante) redirige immédiatement vers `/run-gps/new` au lieu de continuer le formulaire de séance classique.
+- `npm run build` et `eslint` passent sans erreur.
+- Redéployé en production (CLI), smoke-testé.
+
+### 2026-08-17 (suite 2)
+- Retour utilisateur : bouton "Course à pied (GPS)" retiré du dashboard, devenu redondant maintenant que sélectionner ce sport dans `/templates/new` redirige déjà vers `/run-gps/new` (voir suite ci-dessus).
+- Question utilisateur sur l'écran éteint pendant une course : réponse donnée sans changement de code, voir §4 — limite fondamentale de web/PWA sur iOS Safari (et peu fiable aussi sur Android), pas quelque chose de contournable par cette app.
+
+### 2026-08-17 (suite 3)
+- **Changer le mot de passe** : nouvelle carte `ChangePasswordCard.tsx` sur `/settings` (nouveau mot de passe + confirmation, `supabase.auth.updateUser({ password })` — fonctionne directement pour un utilisateur déjà connecté, pas besoin de redemander l'ancien mot de passe). Mêmes composants `FieldGroup`/`Input`/`Label`/`Button` que `AuthForm.tsx`, même pattern de traduction des messages d'erreur Supabase en français.
+- `npm run build` et `eslint` passent sans erreur.
+- Redéployé en production (CLI), smoke-testé.
+
+### 2026-08-17 (suite 4)
+- Retour utilisateur (capture d'écran) : ajout d'une icône Paramètres (engrenage, SVG inline) à côté de "Salut, …" sur le dashboard — bouton `Button variant="secondary" size="icon"` dans un `Link` vers `/settings`. Le bouton texte "Paramètres" de la rangée d'actions en dessous est retiré (devenu redondant, l'icône est maintenant le point d'accès).
+- `npm run build` et `eslint` passent sans erreur.
+- Redéployé en production (CLI), smoke-testé.
+
 ## 8. Idées reportées / V2+
 
 - PWA installable (ajout à l'écran d'accueil) — fait, voir §7 (2026-08-03 suite 3).
-- Statistiques hebdomadaires / mensuelles, streaks — les compteurs sont faits (§7, page Stats) ; les *streaks* (séries de jours consécutifs) restent à faire.
+- Statistiques hebdomadaires / mensuelles, streaks — fait, voir §7 (2026-08-16 suite 3).
 - Bouton "Relancer la dernière séance" sur le dashboard.
 - Types de séance additionnels (EMOM, AMRAP).
 - Export CSV de l'historique.
 - Drag-and-drop pour réordonner les blocs (V1 utilise de simples boutons haut/bas).
 - Étendre la bibliothèque d'exercices à d'autres sports (musculation avec matériel, étirements) au-delà des ~67 mouvements de callisthénie actuels.
+- Intégrer les sorties `run_sessions` aux agrégats de `/stats` (grille d'activité, courbe par sport, records/streaks) — scopé en dehors du lot 2026-08-17 pour garder le changement raisonnable, voir §4/§7.
 
 ## 9. Lancer en local
 
@@ -180,8 +262,8 @@ npm run dev
 - **URL de prod** : https://sportapp-seven.vercel.app
 - Projet Supabase : "SportApp", org `matheo631's Org`, région `eu-west-1`.
 - Projet Vercel : `sportapp`, équipe `matheoblachier-7934's projects`.
-- Déploiement fait par **upload direct de fichiers** (outil `deploy_to_vercel`, accès déjà connecté), **pas via un repo Git**. Conséquence importante : modifier le code ici ne redéploie rien automatiquement. Pour publier un changement, il faut soit relancer un déploiement du même type avec les fichiers à jour, soit connecter un vrai repo GitHub au projet Vercel (dashboard Vercel → Settings → Git) pour avoir des déploiements automatiques + preview par PR — recommandé si le projet devient actif au-delà de cette session.
-- `package-lock.json` et l'ancien dossier `public/` (icônes de démo inutilisées) ont été volontairement exclus de l'upload pour rester léger ; aucun impact sur le fonctionnement.
+- Déploiement fait via la **CLI Vercel en local** (`npx vercel deploy --prod --yes`, depuis la racine du repo — voir 2026-08-16 suite pour l'historique de la méthode), **pas via un repo Git connecté**. Conséquence importante : modifier le code ne redéploie rien automatiquement, il faut relancer la commande. Le projet est lié via `.vercel/project.json` (déjà commité les valeurs `projectId`/`orgId`, pas un secret). Connecter un vrai repo GitHub au projet Vercel (dashboard → Settings → Git) resterait la meilleure option pour des déploiements automatiques + preview par PR — voir plus bas.
+- Variables d'environnement (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`) déclarées comme vraies variables d'environnement Vercel (Project Settings → Environment Variables, ou `vercel env add`), pas juste via un fichier `.env.production` local (qui est gitignoré et donc pas fiable pour le déploiement).
 
 **Reste à faire (utilisateur)** :
 1. Vérifier dans Supabase → Authentication → Settings le réglage "Confirm email" (désactivé = plus simple pour un usage perso ; activé = il faut cliquer le lien reçu par email après inscription).

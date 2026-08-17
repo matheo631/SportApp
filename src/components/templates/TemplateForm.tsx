@@ -7,14 +7,21 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FieldGroup, Input, Label } from "@/components/ui/Input";
 import { BlockEditor } from "./BlockEditor";
-import type { Sport, TemplateBlock, WorkoutTemplate } from "@/lib/types/domain";
+import type {
+  Sport,
+  TemplateBlock,
+  WorkMode,
+  WorkoutTemplate,
+} from "@/lib/types/domain";
 
 export interface DraftBlock {
   key: string;
   exercise_name: string;
   exercise_slug: string | null;
   rounds: number;
+  work_mode: WorkMode;
   work_seconds: number;
+  work_reps: number | null;
   rest_between_rounds_seconds: number;
   rest_after_block_seconds: number;
 }
@@ -25,7 +32,9 @@ function newBlock(): DraftBlock {
     exercise_name: "",
     exercise_slug: null,
     rounds: 10,
+    work_mode: "duration",
     work_seconds: 40,
+    work_reps: null,
     rest_between_rounds_seconds: 20,
     rest_after_block_seconds: 60,
   };
@@ -55,7 +64,9 @@ export function TemplateForm({ sports, initial }: TemplateFormProps) {
             exercise_name: b.exercise_name,
             exercise_slug: b.exercise_slug,
             rounds: b.rounds,
+            work_mode: b.work_mode,
             work_seconds: b.work_seconds,
+            work_reps: b.work_reps,
             rest_between_rounds_seconds: b.rest_between_rounds_seconds,
             rest_after_block_seconds: b.rest_after_block_seconds,
           }))
@@ -63,6 +74,19 @@ export function TemplateForm({ sports, initial }: TemplateFormProps) {
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const isCalisthenics =
+    sports.find((sport) => sport.id === sportId)?.name === "Callisthénie";
+
+  function handleSportChange(newSportId: string) {
+    setSportId(newSportId);
+    const isRunning =
+      sports.find((sport) => sport.id === newSportId)?.name ===
+      "Course à pied";
+    if (isRunning && !initial) {
+      router.push("/run-gps/new");
+    }
+  }
 
   function updateBlock(key: string, patch: Partial<DraftBlock>) {
     setBlocks((prev) =>
@@ -101,8 +125,16 @@ export function TemplateForm({ sports, initial }: TemplateFormProps) {
         setError("Chaque bloc doit avoir un nom d'exercice.");
         return;
       }
-      if (b.rounds < 1 || b.work_seconds < 1) {
-        setError("Rounds et temps de travail doivent être supérieurs à 0.");
+      if (b.rounds < 1) {
+        setError("Le nombre de rounds doit être supérieur à 0.");
+        return;
+      }
+      if (b.work_mode === "duration" && b.work_seconds < 1) {
+        setError("Le temps de travail doit être supérieur à 0.");
+        return;
+      }
+      if (b.work_mode === "reps" && (b.work_reps ?? 0) < 1) {
+        setError("Le nombre de répétitions doit être supérieur à 0.");
         return;
       }
     }
@@ -168,7 +200,9 @@ export function TemplateForm({ sports, initial }: TemplateFormProps) {
       exercise_name: b.exercise_name.trim(),
       exercise_slug: b.exercise_slug,
       rounds: b.rounds,
-      work_seconds: b.work_seconds,
+      work_mode: b.work_mode,
+      work_seconds: b.work_mode === "duration" ? b.work_seconds : 1,
+      work_reps: b.work_mode === "reps" ? b.work_reps : null,
       rest_between_rounds_seconds: b.rest_between_rounds_seconds,
       rest_after_block_seconds: b.rest_after_block_seconds,
     }));
@@ -213,7 +247,7 @@ export function TemplateForm({ sports, initial }: TemplateFormProps) {
           <select
             id="sport"
             value={sportId}
-            onChange={(e) => setSportId(e.target.value)}
+            onChange={(e) => handleSportChange(e.target.value)}
             className="h-11 w-full rounded-lg border border-border bg-surface px-3.5 text-sm text-foreground outline-none focus:border-accent-green"
           >
             <option value="">—</option>
@@ -233,6 +267,7 @@ export function TemplateForm({ sports, initial }: TemplateFormProps) {
             block={block}
             index={index}
             total={blocks.length}
+            showLibraryPicker={isCalisthenics}
             onChange={(patch) => updateBlock(block.key, patch)}
             onRemove={() => removeBlock(block.key)}
             onMoveUp={() => moveBlock(index, -1)}

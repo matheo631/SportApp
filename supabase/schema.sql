@@ -209,3 +209,54 @@ where not exists (
 -- (gif de démonstration affiché pendant l'édition et l'exécution). Null pour
 -- tout bloc en exercice libre (comportement inchangé).
 alter table template_blocks add column if not exists exercise_slug text;
+
+-- ============================================================
+-- 8. Migration 2026-08-16 — mode "Temps" vs "Répétitions"
+-- ============================================================
+-- work_seconds reste la source de vérité en mode "duration" ; en mode "reps"
+-- il garde une valeur factice (>0 pour satisfaire l'ancienne contrainte) et
+-- work_reps devient la vraie donnée. Snapshotté aussi sur session_block_results
+-- pour que l'historique reste correct.
+alter table template_blocks add column if not exists work_mode text not null default 'duration'
+  check (work_mode in ('duration', 'reps'));
+alter table template_blocks add column if not exists work_reps integer;
+
+alter table session_block_results add column if not exists work_mode text not null default 'duration'
+  check (work_mode in ('duration', 'reps'));
+alter table session_block_results add column if not exists work_reps integer;
+
+-- ============================================================
+-- 9. Migration 2026-08-17 — run_sessions (course à pied géolocalisée)
+-- ============================================================
+-- Table dédiée, indépendante du système blocs/rounds/minuteur existant :
+-- une sortie course à pied se suit en continu (tracé GPS), pas par intervalles.
+-- route est le tracé complet en JSONB : [{ lat, lng, alt, t }], un point
+-- toutes les ~3-5s ou 5m parcourus. elevation_gain_meters est null quand
+-- l'altitude GPS du téléphone n'était pas exploitable (fréquent sur iOS Safari).
+create table if not exists run_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  sport_id uuid references sports(id) on delete set null,
+  started_at timestamptz not null,
+  ended_at timestamptz,
+  status text not null check (status in ('in_progress', 'completed', 'abandoned')),
+  distance_meters integer not null default 0,
+  duration_seconds integer not null default 0,
+  elevation_gain_meters integer,
+  route jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+
+alter table run_sessions enable row level security;
+
+create policy "select own runs" on run_sessions
+  for select using (user_id = auth.uid());
+create policy "insert own runs" on run_sessions
+  for insert with check (user_id = auth.uid());
+create policy "update own runs" on run_sessions
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "delete own runs" on run_sessions
+  for delete using (user_id = auth.uid());
+
+create index if not exists run_sessions_user_started_idx
+  on run_sessions (user_id, started_at desc);

@@ -108,6 +108,12 @@ export class TimerEngine {
         break;
       }
 
+      // Reps-based work phases have no real deadline (pace depends on the
+      // user) — they only ever advance via skip(), never by elapsing.
+      if (phase.mode === "reps") {
+        break;
+      }
+
       const durationMs = phase.durationSec * 1000;
       const elapsed = now - this.phaseStartedAtMs - this.pausedAccumulatedMsInPhase;
       const remaining = durationMs - elapsed;

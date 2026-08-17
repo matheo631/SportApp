@@ -164,8 +164,13 @@ export function RunScreen({
                     Reprendre
                   </Button>
                 )}
-                <Button variant="secondary" size="lg" className="flex-1" onClick={skip}>
-                  Passer
+                <Button
+                  variant={snapshot.currentPhase?.mode === "reps" ? "primary" : "secondary"}
+                  size="lg"
+                  className="flex-1"
+                  onClick={skip}
+                >
+                  {snapshot.currentPhase?.mode === "reps" ? "Terminé ✓" : "Passer"}
                 </Button>
               </div>
 

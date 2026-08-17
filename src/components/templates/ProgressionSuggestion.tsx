@@ -38,7 +38,11 @@ export function ProgressionSuggestion({ blocks }: { blocks: TemplateBlock[] }) {
     for (const block of preview) {
       const { error: updateError } = await supabase
         .from("template_blocks")
-        .update({ work_seconds: block.newWorkSeconds })
+        .update(
+          block.work_mode === "reps"
+            ? { work_reps: block.newValue }
+            : { work_seconds: block.newValue },
+        )
         .eq("id", block.id);
       if (updateError) {
         setSaving(false);
@@ -62,13 +66,22 @@ export function ProgressionSuggestion({ blocks }: { blocks: TemplateBlock[] }) {
       {preview ? (
         <div className="mt-4 flex flex-col gap-3">
           <ul className="flex flex-col gap-1.5">
-            {preview.map((block) => (
-              <li key={block.id} className="text-sm text-foreground">
-                {block.exercise_name} :{" "}
-                <span className="text-muted">{block.work_seconds}s</span>{" "}
-                <span className="text-accent-green">→ {block.newWorkSeconds}s</span>
-              </li>
-            ))}
+            {preview.map((block) => {
+              const unit = block.work_mode === "reps" ? "reps" : "s";
+              return (
+                <li key={block.id} className="text-sm text-foreground">
+                  {block.exercise_name} :{" "}
+                  <span className="text-muted">
+                    {block.previousValue}
+                    {unit}
+                  </span>{" "}
+                  <span className="text-accent-green">
+                    → {block.newValue}
+                    {unit}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
           {error && <p className="text-sm text-danger">{error}</p>}
           <div className="flex gap-2">

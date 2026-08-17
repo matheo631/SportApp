@@ -18,6 +18,8 @@ export interface WorkoutTemplate {
   updated_at: string;
 }
 
+export type WorkMode = "duration" | "reps";
+
 export interface TemplateBlock {
   id: string;
   template_id: string;
@@ -25,7 +27,9 @@ export interface TemplateBlock {
   exercise_name: string;
   exercise_slug: string | null;
   rounds: number;
+  work_mode: WorkMode;
   work_seconds: number;
+  work_reps: number | null;
   rest_between_rounds_seconds: number;
   rest_after_block_seconds: number;
   created_at: string;
@@ -63,7 +67,9 @@ export interface SessionBlockResult {
   exercise_name: string;
   rounds_planned: number;
   rounds_completed: number;
+  work_mode: WorkMode;
   work_seconds: number;
+  work_reps: number | null;
   rest_between_rounds_seconds: number;
   rest_after_block_seconds: number;
   completed: boolean;
@@ -72,4 +78,25 @@ export interface SessionBlockResult {
 
 export interface WorkoutSessionWithBlocks extends WorkoutSession {
   session_block_results: SessionBlockResult[];
+}
+
+export interface RunRoutePoint {
+  lat: number;
+  lng: number;
+  alt: number | null;
+  t: number;
+}
+
+export interface RunSession {
+  id: string;
+  user_id: string;
+  sport_id: string | null;
+  started_at: string;
+  ended_at: string | null;
+  status: SessionStatus;
+  distance_meters: number;
+  duration_seconds: number;
+  elevation_gain_meters: number | null;
+  route: RunRoutePoint[];
+  created_at: string;
 }

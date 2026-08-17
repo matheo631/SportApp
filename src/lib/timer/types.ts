@@ -11,6 +11,9 @@ export interface Phase {
   round: number;
   totalRounds: number;
   durationSec: number;
+  /** "reps" phases never auto-advance — see TimerEngine.tick(). Only "work" phases can be "reps". */
+  mode?: "duration" | "reps";
+  reps?: number;
 }
 
 export type EngineStatus =

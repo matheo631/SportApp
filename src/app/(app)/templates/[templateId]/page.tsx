@@ -70,8 +70,11 @@ export default async function TemplateDetailPage({
               <span className="text-sm font-medium">{block.exercise_name}</span>
             </div>
             <p className="mt-2 text-sm text-muted">
-              {block.rounds} rounds · {block.work_seconds}s travail /{" "}
-              {block.rest_between_rounds_seconds}s repos
+              {block.rounds} rounds ·{" "}
+              {block.work_mode === "reps"
+                ? `${block.work_reps} répétitions`
+                : `${block.work_seconds}s travail`}{" "}
+              / {block.rest_between_rounds_seconds}s repos
               {block.rest_after_block_seconds > 0 &&
                 ` · ${block.rest_after_block_seconds}s de repos après le bloc`}
             </p>

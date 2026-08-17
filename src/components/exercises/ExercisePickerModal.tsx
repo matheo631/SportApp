@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import {
@@ -26,7 +27,13 @@ export function ExercisePickerModal({ onSelect, onClose }: ExercisePickerModalPr
     return matchesSearch && matchesGroup;
   });
 
-  return (
+  // Rendered via a portal straight onto <body> — SwipeNavigation wraps the
+  // page in a div with an inline `transform`, which (per the CSS spec) turns
+  // it into the containing block for any `fixed` descendant. Without the
+  // portal, this modal's `fixed inset-0` would position itself relative to
+  // that (short) transformed box instead of the actual viewport, so it
+  // rendered off-screen/low on the page instead of as a fullscreen overlay.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
       <div className="flex max-h-[85vh] w-full max-w-lg flex-col gap-4 rounded-t-2xl border border-border bg-surface p-5 sm:rounded-2xl">
         <div className="flex items-center justify-between">
@@ -86,17 +93,19 @@ export function ExercisePickerModal({ onSelect, onClose }: ExercisePickerModalPr
               <img
                 src={exercise.gifUrl}
                 alt={exercise.nameFr}
-                className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                className="h-24 w-24 shrink-0 rounded-lg object-cover"
                 loading="lazy"
               />
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{exercise.nameFr}</p>
-                <p className="text-xs text-muted">{exercise.muscleGroup}</p>
+                <p className="text-xs text-accent-green">{exercise.muscleGroup}</p>
+                <p className="mt-0.5 text-xs text-muted">{exercise.howTo}</p>
               </div>
             </button>
           ))}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

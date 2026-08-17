@@ -17,3 +17,13 @@ export function formatDurationLong(totalSeconds: number): string {
   if (seconds === 0) return `${minutes} min`;
   return `${minutes} min ${seconds}s`;
 }
+
+export function formatPace(secondsPerKm: number | null): string {
+  if (secondsPerKm == null) return "—";
+  return `${formatSeconds(secondsPerKm)}/km`;
+}
+
+export function formatDistance(meters: number): string {
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(2)} km`;
+}

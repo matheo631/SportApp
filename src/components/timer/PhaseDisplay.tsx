@@ -42,6 +42,10 @@ export function PhaseDisplay({
   const showGif = phase.type === "prepare" || phase.type === "work";
   const slug = blocks[phase.blockIndex]?.exercise_slug ?? null;
   const libraryExercise = showGif && slug ? findLibraryExercise(slug) : null;
+  // Only on the first round of a block (or the prepare countdown before it)
+  // — a reminder of how to position yourself, not repeated every round.
+  const showHowTo =
+    libraryExercise && (phase.type === "prepare" || phase.round === 1);
 
   return (
     <div className="flex flex-col items-center gap-3 py-10 text-center">
@@ -57,9 +61,20 @@ export function PhaseDisplay({
       >
         {PHASE_LABEL[phase.type]}
       </span>
-      <span className="text-6xl font-black tabular-nums tracking-tight sm:text-7xl">
-        {formatMs(snapshot.remainingMs)}
-      </span>
+      {phase.mode === "reps" ? (
+        <span className="flex flex-col items-center">
+          <span className="text-6xl font-black tabular-nums tracking-tight sm:text-7xl">
+            {phase.reps}
+          </span>
+          <span className="text-sm font-bold tracking-[0.2em] text-muted">
+            RÉPÉTITIONS
+          </span>
+        </span>
+      ) : (
+        <span className="text-6xl font-black tabular-nums tracking-tight sm:text-7xl">
+          {formatMs(snapshot.remainingMs)}
+        </span>
+      )}
       <span className="text-lg font-medium text-foreground">
         {phase.exerciseName}
       </span>
@@ -67,6 +82,9 @@ export function PhaseDisplay({
         Round {phase.round}/{phase.totalRounds} · Bloc {phase.blockIndex + 1}/
         {totalBlocks}
       </span>
+      {showHowTo && (
+        <p className="max-w-xs text-xs text-muted">{libraryExercise.howTo}</p>
+      )}
     </div>
   );
 }

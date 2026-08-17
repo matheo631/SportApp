@@ -11,6 +11,7 @@ interface BlockEditorProps {
   block: DraftBlock;
   index: number;
   total: number;
+  showLibraryPicker: boolean;
   onChange: (patch: Partial<DraftBlock>) => void;
   onRemove: () => void;
   onMoveUp: () => void;
@@ -21,6 +22,7 @@ export function BlockEditor({
   block,
   index,
   total,
+  showLibraryPicker,
   onChange,
   onRemove,
   onMoveUp,
@@ -78,7 +80,7 @@ export function BlockEditor({
             <img
               src={libraryExercise.gifUrl}
               alt=""
-              className="h-11 w-11 shrink-0 rounded-lg object-cover"
+              className="h-16 w-16 shrink-0 rounded-lg object-cover"
             />
           )}
           <Input
@@ -91,14 +93,19 @@ export function BlockEditor({
             required
           />
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          className="self-start px-0 text-accent-green"
-          onClick={() => setPickerOpen(true)}
-        >
-          Choisir un mouvement (Callisthénie)
-        </Button>
+        {libraryExercise && (
+          <p className="text-xs text-muted">{libraryExercise.howTo}</p>
+        )}
+        {showLibraryPicker && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="self-start px-0 text-accent-green"
+            onClick={() => setPickerOpen(true)}
+          >
+            Choisir un mouvement (Callisthénie)
+          </Button>
+        )}
       </FieldGroup>
 
       {pickerOpen && (
@@ -124,15 +131,44 @@ export function BlockEditor({
           />
         </FieldGroup>
         <FieldGroup>
-          <Label htmlFor={`work-${block.key}`}>Travail (s)</Label>
-          <Input
-            id={`work-${block.key}`}
-            type="number"
-            min={1}
-            value={block.work_seconds}
-            onChange={(e) => onChange({ work_seconds: Number(e.target.value) })}
-            required
-          />
+          <Label htmlFor={`work-${block.key}`}>
+            {block.work_mode === "reps" ? "Répétitions" : "Travail (s)"}
+          </Label>
+          <div className="flex w-full overflow-hidden rounded-md border border-border text-[10px]">
+            <button
+              type="button"
+              onClick={() => onChange({ work_mode: "duration" })}
+              className={`flex-1 py-0.5 font-medium ${block.work_mode === "duration" ? "bg-accent-green text-[#04140a]" : "text-muted"}`}
+            >
+              Temps
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange({ work_mode: "reps" })}
+              className={`flex-1 py-0.5 font-medium ${block.work_mode === "reps" ? "bg-accent-green text-[#04140a]" : "text-muted"}`}
+            >
+              Reps
+            </button>
+          </div>
+          {block.work_mode === "reps" ? (
+            <Input
+              id={`work-${block.key}`}
+              type="number"
+              min={1}
+              value={block.work_reps ?? ""}
+              onChange={(e) => onChange({ work_reps: Number(e.target.value) })}
+              required
+            />
+          ) : (
+            <Input
+              id={`work-${block.key}`}
+              type="number"
+              min={1}
+              value={block.work_seconds}
+              onChange={(e) => onChange({ work_seconds: Number(e.target.value) })}
+              required
+            />
+          )}
         </FieldGroup>
         <FieldGroup>
           <Label htmlFor={`rest-round-${block.key}`}>Repos/round (s)</Label>
