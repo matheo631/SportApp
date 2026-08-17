@@ -260,3 +260,23 @@ create policy "delete own runs" on run_sessions
 
 create index if not exists run_sessions_user_started_idx
   on run_sessions (user_id, started_at desc);
+
+-- ============================================================
+-- 10. Migration 2026-08-17 (suite) — user_onboarding (verrou anti-doublon)
+-- ============================================================
+-- Marqueur "les séances d'exemple ont déjà été créées pour cet utilisateur".
+-- La contrainte de clé primaire rend l'opération atomique : si deux requêtes
+-- dashboard concurrentes (ex: router.push + router.refresh() au signup)
+-- tentent toutes les deux d'insérer, une seule réussit — l'autre échoue sur
+-- la PK et sait qu'elle ne doit pas (re)créer les séances de démonstration.
+create table if not exists user_onboarding (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  seeded_at timestamptz not null default now()
+);
+
+alter table user_onboarding enable row level security;
+
+create policy "select own onboarding" on user_onboarding
+  for select using (user_id = auth.uid());
+create policy "insert own onboarding" on user_onboarding
+  for insert with check (user_id = auth.uid());

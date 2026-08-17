@@ -1,11 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_TEMPLATES } from "./defaultTemplates";
 
-/** Inserts the starter templates (see defaultTemplates.ts) for a user who has none yet. */
+/**
+ * Inserts the starter templates (see defaultTemplates.ts) for a user who has
+ * none yet. Guarded by an insert into `user_onboarding` (primary key on
+ * user_id) so that concurrent calls — e.g. two dashboard requests racing
+ * right after signup — only ever seed once instead of duplicating.
+ */
 export async function seedDefaultTemplates(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<void> {
+  const { error: lockError } = await supabase
+    .from("user_onboarding")
+    .insert({ user_id: userId });
+  if (lockError) return;
+
   const { data: sports } = await supabase.from("sports").select("id, name");
   const sportIdByName = new Map<string, string>(
     (sports ?? []).map((s: { id: string; name: string }) => [s.name, s.id]),
