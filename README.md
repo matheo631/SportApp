@@ -273,6 +273,13 @@ Ces valeurs viennent du dashboard Supabase du projet créé pour cette app (Proj
 - `npm run build` et `eslint` passent sans erreur.
 - Redéployé automatiquement (push → Vercel), smoke-testé.
 
+### 2026-08-17 (suite 9)
+- Retour utilisateur (captures d'écran) : dans `ExercisePickerModal.tsx`, la liste des résultats ne s'affichait que sur ~1,5 mouvement à la fois avant de devoir défiler, alors que la modale occupe une bonne partie de l'écran. Cause : le bloc résultats (`overflow-y-auto`) n'avait ni `flex-1` ni `min-h-0` — sans `min-h-0`, un enfant flex ne peut pas rétrécir sous la hauteur de son contenu naturel (piège classique CSS flexbox), donc il ne profitait jamais de l'espace réellement disponible sous le titre/la recherche/les filtres.
+  - **Fix** : la modale a maintenant une hauteur fixe (`h-[88vh]` mobile / `h-[80vh]` desktop, au lieu d'un simple `max-h` qui ne garantit rien à lui seul) ; le bloc titre+recherche+filtres reste fixe en haut, le bloc résultats prend `flex-1 min-h-0 overflow-y-auto` pour occuper tout le reste et défiler correctement dedans.
+  - Gains de place additionnels pendant le passage : les chips de groupe musculaire passent d'un empilement sur 2-3 lignes (`flex-wrap`) à une seule ligne défilante horizontalement (`overflow-x-auto`) ; les vignettes GIF des résultats réduites de 96px à 64px ; le message d'incitation à configurer son matériel raccourci à une ligne. Le texte d'explication (`howTo`) de chaque mouvement reste affiché en entier, sans troncature — reste cohérent avec la demande explicite du 2026-08-16 (suite 2) de ne plus jamais couper ce texte.
+- `npm run build` et `eslint` passent sans erreur.
+- Redéployé automatiquement (push → Vercel), smoke-testé.
+
 ## 8. Idées reportées / V2+
 
 - PWA installable (ajout à l'écran d'accueil) — fait, voir §7 (2026-08-03 suite 3).
