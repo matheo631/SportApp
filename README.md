@@ -236,6 +236,10 @@ Ces valeurs viennent du dashboard Supabase du projet créé pour cette app (Proj
 - `npm run build` et `eslint` passent sans erreur.
 - Redéployé en production (CLI), smoke-testé.
 
+### 2026-08-17 (suite 5)
+- **Code poussé sur GitHub** : tout le travail de la session (mode Temps/Répétitions, stats enrichies, course GPS, changement de mot de passe, icône Paramètres…) n'existait jusque-là que déployé via la CLI, jamais commité — rattrapé en un commit unique poussé sur `matheo631/SportApp` (branche `main`).
+- **Connexion Git ↔ Vercel faite** : `npx vercel git connect` (CLI) a relié le projet Vercel `sportapp` au repo GitHub `matheo631/SportApp` — point resté ouvert depuis le tout début du projet (voir §7 2026-08-03 suite 3 et 2026-08-16). Conséquence : chaque `git push` sur `main` déclenche désormais un déploiement de production automatique côté Vercel (plus besoin de relancer `vercel deploy --prod --yes` à la main), et chaque PR obtient un déploiement de preview. Les variables d'environnement nécessaires (`NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`) étaient déjà déclarées comme vraies variables Vercel depuis le 2026-08-16, donc rien à refaire de ce côté.
+
 ## 8. Idées reportées / V2+
 
 - PWA installable (ajout à l'écran d'accueil) — fait, voir §7 (2026-08-03 suite 3).
@@ -262,11 +266,10 @@ npm run dev
 - **URL de prod** : https://sportapp-seven.vercel.app
 - Projet Supabase : "SportApp", org `matheo631's Org`, région `eu-west-1`.
 - Projet Vercel : `sportapp`, équipe `matheoblachier-7934's projects`.
-- Déploiement fait via la **CLI Vercel en local** (`npx vercel deploy --prod --yes`, depuis la racine du repo — voir 2026-08-16 suite pour l'historique de la méthode), **pas via un repo Git connecté**. Conséquence importante : modifier le code ne redéploie rien automatiquement, il faut relancer la commande. Le projet est lié via `.vercel/project.json` (déjà commité les valeurs `projectId`/`orgId`, pas un secret). Connecter un vrai repo GitHub au projet Vercel (dashboard → Settings → Git) resterait la meilleure option pour des déploiements automatiques + preview par PR — voir plus bas.
+- **Repo Git connecté depuis le 2026-08-17** (`npx vercel git connect`) : `main` sur `matheo631/SportApp` ↔ projet Vercel `sportapp`. Chaque `git push origin main` déclenche désormais un déploiement de production automatique (plus besoin de relancer `vercel deploy --prod --yes` à la main, même si ça reste possible en secours). Le projet reste aussi lié via `.vercel/project.json` (valeurs `projectId`/`orgId` commitées, pas un secret).
 - Variables d'environnement (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`) déclarées comme vraies variables d'environnement Vercel (Project Settings → Environment Variables, ou `vercel env add`), pas juste via un fichier `.env.production` local (qui est gitignoré et donc pas fiable pour le déploiement).
 
 **Reste à faire (utilisateur)** :
 1. Vérifier dans Supabase → Authentication → Settings le réglage "Confirm email" (désactivé = plus simple pour un usage perso ; activé = il faut cliquer le lien reçu par email après inscription).
 2. Si "Confirm email" reste activé ou si un jour un flux par lien (reset password, magic link) est utilisé : ajouter l'URL de prod dans Supabase → Authentication → URL Configuration → Redirect URLs.
 3. Tester le vrai parcours sur l'URL de prod : inscription, création d'une séance, exécution avec le minuteur (son + wake lock), historique.
-4. Optionnel : initialiser un repo Git distant (GitHub) et le connecter au projet Vercel pour des déploiements automatiques futurs.
