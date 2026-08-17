@@ -7,12 +7,17 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FieldGroup, Input, Label } from "@/components/ui/Input";
 import { BlockEditor } from "./BlockEditor";
+import type { Equipment } from "@/lib/exercises/exerciseLibrary";
 import type {
   Sport,
   TemplateBlock,
   WorkMode,
   WorkoutTemplate,
 } from "@/lib/types/domain";
+
+// Sports pour lesquels la bibliothèque d'exercices (avec GIF de démo) a du
+// sens — callisthénie (poids du corps) et renforcement musculaire (matériel).
+const LIBRARY_SPORTS = new Set(["Callisthénie", "Renforcement musculaire"]);
 
 export interface DraftBlock {
   key: string;
@@ -42,13 +47,14 @@ function newBlock(): DraftBlock {
 
 interface TemplateFormProps {
   sports: Sport[];
+  ownedEquipment: Equipment[];
   initial?: {
     template: WorkoutTemplate;
     blocks: TemplateBlock[];
   };
 }
 
-export function TemplateForm({ sports, initial }: TemplateFormProps) {
+export function TemplateForm({ sports, ownedEquipment, initial }: TemplateFormProps) {
   const router = useRouter();
   const [name, setName] = useState(initial?.template.name ?? "");
   const [description, setDescription] = useState(
@@ -75,8 +81,9 @@ export function TemplateForm({ sports, initial }: TemplateFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const isCalisthenics =
-    sports.find((sport) => sport.id === sportId)?.name === "Callisthénie";
+  const showLibraryPicker = LIBRARY_SPORTS.has(
+    sports.find((sport) => sport.id === sportId)?.name ?? "",
+  );
 
   function handleSportChange(newSportId: string) {
     setSportId(newSportId);
@@ -267,7 +274,8 @@ export function TemplateForm({ sports, initial }: TemplateFormProps) {
             block={block}
             index={index}
             total={blocks.length}
-            showLibraryPicker={isCalisthenics}
+            showLibraryPicker={showLibraryPicker}
+            ownedEquipment={ownedEquipment}
             onChange={(patch) => updateBlock(block.key, patch)}
             onRemove={() => removeBlock(block.key)}
             onMoveUp={() => moveBlock(index, -1)}

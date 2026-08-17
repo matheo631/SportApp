@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { FieldGroup, Input, Label } from "@/components/ui/Input";
 import { ExercisePickerModal } from "@/components/exercises/ExercisePickerModal";
-import { findLibraryExercise } from "@/lib/exercises/calisthenicsLibrary";
+import { findLibraryExercise } from "@/lib/exercises/exerciseLibrary";
+import type { Equipment } from "@/lib/exercises/exerciseLibrary";
 import type { DraftBlock } from "./TemplateForm";
 
 interface BlockEditorProps {
@@ -12,6 +13,7 @@ interface BlockEditorProps {
   index: number;
   total: number;
   showLibraryPicker: boolean;
+  ownedEquipment: Equipment[];
   onChange: (patch: Partial<DraftBlock>) => void;
   onRemove: () => void;
   onMoveUp: () => void;
@@ -23,6 +25,7 @@ export function BlockEditor({
   index,
   total,
   showLibraryPicker,
+  ownedEquipment,
   onChange,
   onRemove,
   onMoveUp,
@@ -103,13 +106,14 @@ export function BlockEditor({
             className="self-start px-0 text-accent-green"
             onClick={() => setPickerOpen(true)}
           >
-            Choisir un mouvement (Callisthénie)
+            Choisir un mouvement
           </Button>
         )}
       </FieldGroup>
 
       {pickerOpen && (
         <ExercisePickerModal
+          ownedEquipment={ownedEquipment}
           onClose={() => setPickerOpen(false)}
           onSelect={(exercise) => {
             onChange({ exercise_name: exercise.nameFr, exercise_slug: exercise.slug });

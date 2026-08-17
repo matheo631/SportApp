@@ -5,21 +5,34 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import {
-  CALISTHENICS_LIBRARY,
+  EQUIPMENT_LABELS_FR,
+  EXERCISE_LIBRARY,
   MUSCLE_GROUPS,
+  type Equipment,
   type LibraryExercise,
-} from "@/lib/exercises/calisthenicsLibrary";
+} from "@/lib/exercises/exerciseLibrary";
 
 interface ExercisePickerModalProps {
+  ownedEquipment: Equipment[];
   onSelect: (exercise: LibraryExercise) => void;
   onClose: () => void;
 }
 
-export function ExercisePickerModal({ onSelect, onClose }: ExercisePickerModalProps) {
+export function ExercisePickerModal({
+  ownedEquipment,
+  onSelect,
+  onClose,
+}: ExercisePickerModalProps) {
   const [search, setSearch] = useState("");
   const [muscleGroup, setMuscleGroup] = useState<string | null>(null);
 
-  const results = CALISTHENICS_LIBRARY.filter((exercise) => {
+  const availableLibrary = EXERCISE_LIBRARY.filter(
+    (exercise) =>
+      exercise.equipment === "bodyweight" ||
+      ownedEquipment.includes(exercise.equipment),
+  );
+
+  const results = availableLibrary.filter((exercise) => {
     const matchesSearch = exercise.nameFr
       .toLowerCase()
       .includes(search.trim().toLowerCase());
@@ -37,11 +50,20 @@ export function ExercisePickerModal({ onSelect, onClose }: ExercisePickerModalPr
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
       <div className="flex max-h-[85vh] w-full max-w-lg flex-col gap-4 rounded-t-2xl border border-border bg-surface p-5 sm:rounded-2xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Bibliothèque Callisthénie</h2>
+          <h2 className="text-sm font-semibold">Bibliothèque d&apos;exercices</h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fermer">
             ✕
           </Button>
         </div>
+
+        {ownedEquipment.length === 0 && (
+          <p className="text-xs text-muted">
+            Seuls les mouvements au poids du corps sont affichés. Renseigne ton
+            matériel dans{" "}
+            <span className="text-foreground">Paramètres</span> pour voir
+            aussi les exercices à haltères, barre, poulie…
+          </p>
+        )}
 
         <Input
           placeholder="Rechercher un mouvement…"
@@ -98,7 +120,11 @@ export function ExercisePickerModal({ onSelect, onClose }: ExercisePickerModalPr
               />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{exercise.nameFr}</p>
-                <p className="text-xs text-accent-green">{exercise.muscleGroup}</p>
+                <p className="text-xs text-accent-green">
+                  {exercise.muscleGroup}
+                  {exercise.equipment !== "bodyweight" &&
+                    ` · ${EQUIPMENT_LABELS_FR[exercise.equipment]}`}
+                </p>
                 <p className="mt-0.5 text-xs text-muted">{exercise.howTo}</p>
               </div>
             </button>

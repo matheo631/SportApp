@@ -1,6 +1,6 @@
 import type { EngineSnapshot } from "@/lib/timer/types";
 import type { TemplateBlock } from "@/lib/types/domain";
-import { findLibraryExercise } from "@/lib/exercises/calisthenicsLibrary";
+import { findLibraryExercise } from "@/lib/exercises/exerciseLibrary";
 import { formatMs } from "@/lib/utils/formatTime";
 
 const PHASE_LABEL: Record<string, string> = {

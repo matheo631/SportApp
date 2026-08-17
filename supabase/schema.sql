@@ -205,7 +205,7 @@ where not exists (
 -- ============================================================
 -- 7. Migration 2026-08-07 — bibliothèque d'exercices Callisthénie
 -- ============================================================
--- Référence optionnelle vers un mouvement de src/lib/exercises/calisthenicsLibrary.ts
+-- Référence optionnelle vers un mouvement de src/lib/exercises/exerciseLibrary.ts
 -- (gif de démonstration affiché pendant l'édition et l'exécution). Null pour
 -- tout bloc en exercice libre (comportement inchangé).
 alter table template_blocks add column if not exists exercise_slug text;
@@ -280,3 +280,26 @@ create policy "select own onboarding" on user_onboarding
   for select using (user_id = auth.uid());
 create policy "insert own onboarding" on user_onboarding
   for insert with check (user_id = auth.uid());
+
+-- ============================================================
+-- 11. Migration 2026-08-17 (suite 2) — user_equipment_settings (matériel possédé)
+-- ============================================================
+-- Une ligne par utilisateur, owned_equipment est un sous-ensemble du type
+-- Equipment de src/lib/exercises/exerciseLibrary.ts (ex: 'dumbbell',
+-- 'barbell'...). Filtre la bibliothèque d'exercices dans
+-- ExercisePickerModal.tsx : seuls les mouvements au poids du corps + ceux du
+-- matériel possédé sont proposés.
+create table if not exists user_equipment_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  owned_equipment text[] not null default '{}',
+  updated_at timestamptz not null default now()
+);
+
+alter table user_equipment_settings enable row level security;
+
+create policy "select own equipment" on user_equipment_settings
+  for select using (user_id = auth.uid());
+create policy "insert own equipment" on user_equipment_settings
+  for insert with check (user_id = auth.uid());
+create policy "update own equipment" on user_equipment_settings
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());

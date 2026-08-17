@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TemplateForm } from "@/components/templates/TemplateForm";
+import { getOwnedEquipment } from "@/lib/exercises/getOwnedEquipment";
 import type { Sport, WorkoutTemplateWithBlocks } from "@/lib/types/domain";
 
 export default async function EditTemplatePage({
@@ -10,6 +11,9 @@ export default async function EditTemplatePage({
 }) {
   const { templateId } = await params;
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   const templateQuery = supabase
     .from("workout_templates")
@@ -18,9 +22,10 @@ export default async function EditTemplatePage({
     .single();
   const sportsQuery = supabase.from("sports").select("*").order("name");
 
-  const [templateResult, sportsResult] = await Promise.all([
+  const [templateResult, sportsResult, ownedEquipment] = await Promise.all([
     templateQuery,
     sportsQuery,
+    user ? getOwnedEquipment(supabase, user.id) : Promise.resolve([]),
   ]);
   const template = templateResult.data as WorkoutTemplateWithBlocks | null;
   const sports = sportsResult.data as Sport[] | null;
@@ -36,6 +41,7 @@ export default async function EditTemplatePage({
       </h1>
       <TemplateForm
         sports={sports ?? []}
+        ownedEquipment={ownedEquipment}
         initial={{ template, blocks: template.template_blocks }}
       />
     </div>

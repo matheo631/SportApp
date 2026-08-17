@@ -1,5 +1,6 @@
 import { InstallPwaCard } from "@/components/settings/InstallPwaCard";
 import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
+import { EquipmentCard } from "@/components/settings/EquipmentCard";
 
 export default function SettingsPage() {
   return (
@@ -12,6 +13,7 @@ export default function SettingsPage() {
       </div>
 
       <InstallPwaCard />
+      <EquipmentCard />
       <ChangePasswordCard />
     </div>
   );
